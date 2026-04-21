@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capital Coach — Financial advisor for D1 athletes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --red:#BA0C2F;           /* UGA red */
+    --red-deep:#8A0923;
+    --black:#0A0A0B;
+    --ink:#141417;
+    --bone:#F5F2EC;
+    --paper:#FFFFFF;
+    --line:#1A1A1D;
+    --mute:#6B6B72;
+    --gold:#D4A017;
+    --green:#1F8A3B;
+    --grid:rgba(255,255,255,0.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow-x:hidden}
+  body{
+    font-family:'Inter',system-ui,sans-serif;
+    background:var(--bone);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  .display{font-family:'Anton','Bebas Neue',sans-serif;letter-spacing:-0.02em;text-transform:uppercase}
+  .mono{font-family:'JetBrains Mono',monospace}
+
+  /* ============ LANDING / LOADER ============ */
+  #landing{
+    position:fixed;inset:0;z-index:100;
+    background:var(--black);
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+  }
+  #landing::before{
+    content:"";position:absolute;inset:0;
+    background:
+      radial-gradient(ellipse at 20% 30%, rgba(186,12,47,0.25), transparent 50%),
+      radial-gradient(ellipse at 80% 70%, rgba(186,12,47,0.15), transparent 55%);
+    pointer-events:none;
+  }
+  #landing::after{
+    content:"";position:absolute;inset:0;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size:40px 40px;
+    mask-image:radial-gradient(ellipse at center, black 30%, transparent 70%);
+    pointer-events:none;
+  }
+  .stage{position:relative;width:min(92vw,820px);aspect-ratio:16/10}
+  .stage svg{width:100%;height:100%;display:block}
+
+  .brand-mark{
+    position:absolute;top:32px;left:32px;
+    display:flex;align-items:center;gap:10px;
+    color:var(--bone);z-index:3;
+    opacity:0;animation:fadeIn .6s .2s forwards;
+  }
+  .brand-mark .dot{width:10px;height:10px;background:var(--red);border-radius:2px;transform:rotate(45deg)}
+  .brand-mark span{font-family:'Anton';letter-spacing:.08em;font-size:14px}
+  .skip{
+    position:absolute;bottom:28px;right:32px;z-index:3;
+    color:var(--bone);opacity:.5;font-size:12px;letter-spacing:.15em;text-transform:uppercase;
+    background:transparent;border:1px solid rgba(255,255,255,.2);padding:10px 16px;cursor:pointer;
+    font-family:'JetBrains Mono';transition:opacity .2s;
+  }
+  .skip:hover{opacity:1}
+  .ticker{
+    position:absolute;bottom:28px;left:32px;z-index:3;
+    color:var(--bone);opacity:.6;font-size:11px;letter-spacing:.2em;
+    font-family:'JetBrains Mono';
+    opacity:0;animation:fadeIn .6s .4s forwards;
+  }
+  .ticker .blink{display:inline-block;width:8px;height:8px;background:var(--red);margin-right:8px;vertical-align:middle;animation:blink 1s infinite}
+
+  @keyframes fadeIn{to{opacity:.7}}
+  @keyframes blink{50%{opacity:.2}}
+
+  /* ============ ANIMATION TIMELINE (Three.js-driven) ============
+     0.0 – 2.5s : BASKETBALL PLAYER shoots (3D)
+     2.3 – 4.8s : QB THROWS (3D)
+     4.6 – 7.2s : BATTER SWINGS, ball launches (3D)
+     7.0 – 8.6s : Ball arcs up, chart draws, title reveals
+     9.3s       : Fade to dashboard
+  ============================================================ */
+
+  #threeCanvas{
+    position:absolute;inset:0;width:100%;height:100%;display:block;
+  }
+  .chart-overlay{
+    position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  }
+
+  /* Chart + title reveals */
+  .chart-line{stroke-dasharray:2000;stroke-dashoffset:2000;animation:drawChart 1.4s 7.2s cubic-bezier(.4,0,.2,1) forwards}
+  .chart-fill{opacity:0;animation:fadeInChart .8s 8.1s forwards}
+  .chart-dot{opacity:0;animation:dotPop .4s 8.4s cubic-bezier(.2,.8,.3,1.4) forwards;transform-origin:center;transform-box:fill-box}
+  .chart-axis{opacity:0;animation:fadeInAxis .6s 7.3s forwards}
+  .title-reveal{opacity:0;transform:translateY(20px);animation:titleUp .8s 8.2s cubic-bezier(.2,.8,.3,1) forwards}
+  .subtitle-reveal{opacity:0;transform:translateY(10px);animation:titleUp .7s 8.5s cubic-bezier(.2,.8,.3,1) forwards}
+  .stat-reveal{opacity:0;animation:statFade .5s 8.7s forwards}
+  .stat-reveal:nth-child(2){animation-delay:8.85s}
+  .stat-reveal:nth-child(3){animation-delay:9.0s}
+
+  @keyframes drawChart{to{stroke-dashoffset:0}}
+  @keyframes fadeInChart{to{opacity:1}}
+  @keyframes dotPop{to{opacity:1;transform:scale(1)}}
+  @keyframes fadeInAxis{to{opacity:.5}}
+  @keyframes titleUp{to{opacity:1;transform:translateY(0)}}
+  @keyframes statFade{to{opacity:1}}
+
+  .title-block{
+    position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;
+    pointer-events:none;
+  }
+  .title-block h1{
+    font-family:'Anton';color:var(--bone);font-size:clamp(56px,9vw,120px);
+    letter-spacing:-0.01em;line-height:.9;text-align:center;
+  }
+  .title-block h1 .accent{color:var(--red);position:relative}
+  .title-block h1 .accent::after{
+    content:"";position:absolute;left:0;right:0;bottom:-6px;height:4px;background:var(--red);
+    transform-origin:left;transform:scaleX(0);animation:lineGrow .5s 8.9s ease-out forwards;
+  }
+  @keyframes lineGrow{to{transform:scaleX(1)}}
+  .title-block p{
+    color:rgba(245,242,236,.7);font-size:clamp(13px,1.4vw,16px);letter-spacing:.25em;
+    text-transform:uppercase;margin-top:18px;font-weight:500;
+  }
+  .stat-row{
+    display:flex;gap:32px;margin-top:36px;
+    font-family:'JetBrains Mono';font-size:11px;color:rgba(245,242,236,.5);letter-spacing:.15em;
+  }
+  .stat-row span b{color:var(--red);font-weight:600;margin-right:6px}
+
+  #landing.fadeout{animation:landingOut .7s 9.3s ease-in forwards}
+  @keyframes landingOut{to{opacity:0;visibility:hidden;pointer-events:none}}
+
+  /* ============ APP SHELL ============ */
+  .app{
+    opacity:0;
+    animation:appIn .8s 9.6s ease-out forwards;
+    min-height:100vh;
+    display:grid;grid-template-columns:260px 1fr;
+    background:var(--bone);
+  }
+  @keyframes appIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+  /* Sidebar */
+  .sidebar{
+    background:var(--black);color:var(--bone);
+    padding:28px 22px;position:sticky;top:0;height:100vh;
+    display:flex;flex-direction:column;
+    border-right:1px solid rgba(255,255,255,.05);
+  }
+  .sb-brand{display:flex;align-items:center;gap:10px;margin-bottom:44px}
+  .sb-brand .logo{width:34px;height:34px;background:var(--red);display:grid;place-items:center;border-radius:4px;transform:rotate(3deg)}
+  .sb-brand .logo svg{width:20px;height:20px}
+  .sb-brand .name{font-family:'Anton';font-size:20px;letter-spacing:.04em}
+  .sb-brand .name small{display:block;font-family:'JetBrains Mono';font-size:9px;letter-spacing:.25em;color:rgba(245,242,236,.5);margin-top:2px}
+
+  .nav-label{font-family:'JetBrains Mono';font-size:10px;letter-spacing:.2em;color:rgba(255,255,255,.35);margin:20px 0 10px;padding:0 8px}
+  .nav a{
+    display:flex;align-items:center;gap:12px;
+    padding:11px 12px;border-radius:6px;color:rgba(245,242,236,.65);
+    font-size:14px;font-weight:500;cursor:pointer;transition:all .15s;
+    margin-bottom:2px;
+  }
+  .nav a:hover{background:rgba(255,255,255,.04);color:var(--bone)}
+  .nav a.active{background:var(--red);color:var(--bone);box-shadow:0 4px 14px rgba(186,12,47,.4)}
+  .nav a svg{width:18px;height:18px;stroke-width:1.8}
+
+  .sb-foot{margin-top:auto;padding:16px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(255,255,255,.02)}
+  .sb-foot .avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--red),var(--red-deep));display:grid;place-items:center;font-family:'Anton';color:var(--bone);font-size:15px}
+  .sb-foot-row{display:flex;align-items:center;gap:10px}
+  .sb-foot .who{font-size:13px;font-weight:600}
+  .sb-foot .what{font-size:11px;color:rgba(245,242,236,.5);font-family:'JetBrains Mono'}
+
+  /* Main */
+  main{padding:36px 44px 80px;max-width:100%;overflow-x:hidden}
+  .screen{display:none}
+  .screen.active{display:block;animation:screenIn .4s ease-out}
+  @keyframes screenIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+  .topbar{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:32px;gap:16px;flex-wrap:wrap}
+  .topbar h2{font-family:'Anton';font-size:44px;letter-spacing:-0.01em;line-height:1}
+  .topbar .crumb{font-family:'JetBrains Mono';font-size:11px;color:var(--mute);letter-spacing:.2em;text-transform:uppercase;margin-bottom:8px}
+  .topbar .actions{display:flex;gap:10px}
+  .btn{
+    border:1px solid var(--ink);background:var(--ink);color:var(--bone);
+    padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer;border-radius:4px;
+    transition:all .15s;letter-spacing:.02em;
+  }
+  .btn:hover{background:var(--red);border-color:var(--red)}
+  .btn.ghost{background:transparent;color:var(--ink)}
+  .btn.ghost:hover{background:var(--ink);color:var(--bone)}
+
+  /* DASHBOARD */
+  .grid{display:grid;gap:20px}
+  .dash-hero{grid-template-columns:2fr 1fr}
+  .card{
+    background:var(--paper);border:1px solid rgba(20,20,23,.08);border-radius:10px;padding:24px;
+    position:relative;overflow:hidden;
+  }
+  .card.dark{background:var(--black);color:var(--bone);border-color:transparent}
+  .card.dark .card-label{color:rgba(245,242,236,.5)}
+  .card-label{font-family:'JetBrains Mono';font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+  .card-label .badge{background:var(--red);color:var(--bone);padding:3px 8px;border-radius:3px;font-size:9px;letter-spacing:.15em}
+  .big-num{font-family:'Anton';font-size:56px;letter-spacing:-.01em;line-height:1}
+  .big-num .unit{font-size:28px;color:var(--mute);margin-right:4px}
+  .delta{font-family:'JetBrains Mono';font-size:12px;margin-top:10px;display:inline-flex;align-items:center;gap:6px}
+  .delta.up{color:var(--green)}
+  .delta.down{color:var(--red)}
+
+  .portfolio-chart{height:180px;margin-top:16px;position:relative}
+  .portfolio-chart svg{width:100%;height:100%;display:block}
+
+  .quickstats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+  .qstat{background:var(--paper);border:1px solid rgba(20,20,23,.08);border-radius:10px;padding:18px}
+  .qstat .label{font-family:'JetBrains Mono';font-size:10px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase;margin-bottom:8px}
+  .qstat .val{font-family:'Anton';font-size:28px;letter-spacing:-.01em}
+  .qstat .sub{font-size:11px;color:var(--mute);margin-top:4px}
+
+  .split{grid-template-columns:1fr 1fr;margin-top:20px}
+  .nil-list{display:flex;flex-direction:column;gap:14px;margin-top:8px}
+  .nil-item{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px dashed rgba(20,20,23,.1)}
+  .nil-item:last-child{border:none}
+  .nil-item .brand{font-weight:600;font-size:14px}
+  .nil-item .meta{font-family:'JetBrains Mono';font-size:11px;color:var(--mute)}
+  .nil-item .amt{font-family:'Anton';font-size:20px}
+  .nil-item .amt.pending{color:var(--gold)}
+
+  .goals{display:flex;flex-direction:column;gap:18px;margin-top:8px}
+  .goal{}
+  .goal-row{display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px}
+  .goal-row .name{font-weight:600}
+  .goal-row .nums{font-family:'JetBrains Mono';font-size:11px;color:var(--mute)}
+  .progress{height:6px;background:rgba(20,20,23,.08);border-radius:3px;overflow:hidden}
+  .progress .bar{height:100%;background:var(--red);border-radius:3px;transition:width .6s}
+
+  /* ADVISOR */
+  .chat-wrap{display:grid;grid-template-columns:1fr 300px;gap:20px}
+  .chat{background:var(--paper);border:1px solid rgba(20,20,23,.08);border-radius:10px;height:600px;display:flex;flex-direction:column}
+  .chat-head{padding:18px 22px;border-bottom:1px solid rgba(20,20,23,.08);display:flex;justify-content:space-between;align-items:center}
+  .chat-head .who{display:flex;align-items:center;gap:10px}
+  .chat-head .who .dot{width:8px;height:8px;background:var(--green);border-radius:50%}
+  .chat-head strong{font-size:14px}
+  .chat-head small{font-family:'JetBrains Mono';font-size:10px;letter-spacing:.15em;color:var(--mute);text-transform:uppercase}
+  .chat-msgs{flex:1;overflow-y:auto;padding:22px;display:flex;flex-direction:column;gap:16px}
+  .msg{max-width:75%;padding:12px 16px;border-radius:14px;font-size:14px;line-height:1.5}
+  .msg.bot{background:#F0EDE6;align-self:flex-start;border-bottom-left-radius:4px}
+  .msg.user{background:var(--red);color:var(--bone);align-self:flex-end;border-bottom-right-radius:4px}
+  .msg.bot strong{color:var(--red-deep)}
+  .chat-input{padding:16px 22px;border-top:1px solid rgba(20,20,23,.08);display:flex;gap:10px}
+  .chat-input input{flex:1;border:1px solid rgba(20,20,23,.15);padding:12px 14px;border-radius:6px;font-size:14px;font-family:inherit;outline:none}
+  .chat-input input:focus{border-color:var(--red)}
+  .chat-input button{background:var(--red);color:var(--bone);border:none;padding:0 20px;border-radius:6px;font-weight:600;cursor:pointer;font-size:13px}
+  .suggested{background:var(--paper);border:1px solid rgba(20,20,23,.08);border-radius:10px;padding:20px}
+  .suggested h4{font-family:'Anton';font-size:18px;margin-bottom:14px;letter-spacing:-.01em}
+  .suggested button{display:block;width:100%;text-align:left;background:#F0EDE6;border:none;padding:12px 14px;border-radius:6px;font-size:13px;cursor:pointer;margin-bottom:8px;font-family:inherit;transition:all .15s}
+  .suggested button:hover{background:var(--ink);color:var(--bone)}
+
+  /* TAX */
+  .tax-grid{grid-template-columns:1.2fr 1fr}
+  .tax-main{background:var(--paper);border-radius:10px;padding:28px;border:1px solid rgba(20,20,23,.08)}
+  .tax-hero{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px}
+  .tax-hero .big-num{font-size:64px}
+  .tax-breakdown{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+  .tax-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px dashed rgba(20,20,23,.1);font-size:14px}
+  .tax-row:last-child{border:none;border-top:2px solid var(--ink);padding-top:14px;margin-top:6px;font-weight:700}
+  .tax-row .mono{color:var(--mute);font-size:12px}
+  .tax-side{display:flex;flex-direction:column;gap:16px}
+  .alert{background:#FFF8E7;border:1px solid var(--gold);border-radius:8px;padding:16px}
+  .alert .label{font-family:'JetBrains Mono';font-size:10px;letter-spacing:.2em;color:#8A6D00;margin-bottom:6px;text-transform:uppercase}
+  .alert p{font-size:13px;line-height:1.5}
+  .alert strong{color:var(--red-deep)}
+
+  /* EDUCATION */
+  .edu-grid{grid-template-columns:repeat(3,1fr)}
+  .lesson{background:var(--paper);border:1px solid rgba(20,20,23,.08);border-radius:10px;overflow:hidden;cursor:pointer;transition:all .2s}
+  .lesson:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.08)}
+  .lesson .thumb{aspect-ratio:16/9;background:var(--ink);position:relative;display:grid;place-items:center;color:var(--bone);overflow:hidden}
+  .lesson .thumb::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 30%, rgba(186,12,47,.4), transparent 60%)}
+  .lesson .thumb .num{font-family:'Anton';font-size:80px;opacity:.25;position:relative}
+  .lesson .thumb .tag{position:absolute;top:12px;left:12px;background:var(--red);color:var(--bone);font-family:'JetBrains Mono';font-size:9px;letter-spacing:.2em;padding:4px 8px;border-radius:2px}
+  .lesson .body{padding:18px}
+  .lesson h4{font-family:'Anton';font-size:20px;letter-spacing:-.01em;margin-bottom:6px;line-height:1.1}
+  .lesson p{font-size:12px;color:var(--mute);line-height:1.5}
+  .lesson .meta{font-family:'JetBrains Mono';font-size:10px;color:var(--mute);margin-top:10px;letter-spacing:.1em}
+
+  /* GOALS */
+  .goals-hero{background:var(--black);color:var(--bone);border-radius:10px;padding:36px;margin-bottom:20px;position:relative;overflow:hidden}
+  .goals-hero::before{content:"";position:absolute;top:-40%;right:-10%;width:500px;height:500px;background:radial-gradient(circle, rgba(186,12,47,.3), transparent 65%)}
+  .goals-hero h3{font-family:'Anton';font-size:42px;letter-spacing:-.01em;position:relative}
+  .goals-hero p{color:rgba(245,242,236,.7);max-width:500px;margin-top:10px;position:relative;font-size:14px;line-height:1.6}
+  .goals-list{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .goal-card{background:var(--paper);border:1px solid rgba(20,20,23,.08);border-radius:10px;padding:22px}
+  .goal-card .gc-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+  .goal-card h4{font-family:'Anton';font-size:22px;letter-spacing:-.01em}
+  .goal-card .gc-tag{font-family:'JetBrains Mono';font-size:10px;letter-spacing:.15em;padding:4px 8px;border-radius:3px;background:#F0EDE6;text-transform:uppercase}
+  .goal-card .gc-tag.active{background:var(--red);color:var(--bone)}
+  .goal-card .gc-nums{display:flex;gap:24px;margin:14px 0}
+  .goal-card .gc-nums div .lbl{font-family:'JetBrains Mono';font-size:10px;color:var(--mute);letter-spacing:.15em;text-transform:uppercase}
+  .goal-card .gc-nums div .val{font-family:'Anton';font-size:24px}
+
+  /* DEAL ANALYZER */
+  .deal-wrap{grid-template-columns:1fr 1fr;gap:20px}
+  .deal-form{background:var(--paper);border:1px solid rgba(20,20,23,.08);border-radius:10px;padding:28px}
+  .deal-form h3{font-family:'Anton';font-size:22px;margin-bottom:18px;letter-spacing:-.01em}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-family:'JetBrains Mono';font-size:10px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase;margin-bottom:6px}
+  .field input,.field select{width:100%;padding:11px 12px;border:1px solid rgba(20,20,23,.15);border-radius:5px;font-family:inherit;font-size:14px;outline:none;background:var(--paper)}
+  .field input:focus,.field select:focus{border-color:var(--red)}
+  .deal-output{background:var(--ink);color:var(--bone);border-radius:10px;padding:28px;position:relative;overflow:hidden}
+  .deal-output::before{content:"";position:absolute;top:-50%;right:-50%;width:400px;height:400px;background:radial-gradient(circle,rgba(186,12,47,.3),transparent 60%)}
+  .deal-score{position:relative;text-align:center;margin:10px 0 20px}
+  .deal-score .ring{width:140px;height:140px;margin:0 auto;position:relative}
+  .deal-score .grade{position:absolute;inset:0;display:grid;place-items:center;font-family:'Anton';font-size:56px}
+  .deal-details{position:relative;display:flex;flex-direction:column;gap:12px;margin-top:10px}
+  .deal-details .dd{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.12);font-size:13px}
+  .deal-details .dd:last-child{border:none}
+  .deal-details .dd .k{color:rgba(245,242,236,.6);font-family:'JetBrains Mono';font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+
+  /* Sketch note for lower-fidelity screens */
+  .sketch-note{
+    background:#FFF8E7;border-left:3px solid var(--gold);padding:10px 14px;
+    font-family:'JetBrains Mono';font-size:11px;letter-spacing:.1em;color:#8A6D00;
+    margin-bottom:20px;border-radius:0 4px 4px 0;text-transform:uppercase;
+  }
+
+  @media (max-width:960px){
+    .app{grid-template-columns:1fr}
+    .sidebar{position:relative;height:auto}
+    .dash-hero,.split,.tax-grid,.edu-grid,.deal-wrap,.chat-wrap,.goals-list{grid-template-columns:1fr !important}
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== LANDING / LOADER ========== -->
+<div id="landing">
+  <div class="brand-mark"><span class="dot"></span><span>CAPITAL COACH</span></div>
+  <div class="ticker"><span class="blink"></span>MARKET OPEN · S&P +0.42% · NIL INDEX +1.18%</div>
+  <button class="skip" onclick="skipIntro()">SKIP INTRO →</button>
+
+  <div class="stage">
+    <canvas id="threeCanvas"></canvas>
+
+    <!-- 2D chart overlay that appears as ball arrives at chart endpoint -->
+    <svg class="chart-overlay" viewBox="0 0 820 520" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="chartGrad" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stop-color="#BA0C2F" stop-opacity="0.4"/>
+          <stop offset="100%" stop-color="#BA0C2F" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <g class="chart-axis">
+        <line x1="80" y1="420" x2="760" y2="420" stroke="rgba(245,242,236,0.3)" stroke-width="1"/>
+        <line x1="80" y1="100" x2="80" y2="420" stroke="rgba(245,242,236,0.3)" stroke-width="1"/>
+        <g font-family="JetBrains Mono" font-size="10" fill="rgba(245,242,236,0.4)">
+          <text x="76" y="115" text-anchor="end">$500K</text>
+          <text x="76" y="220" text-anchor="end">$300K</text>
+          <text x="76" y="325" text-anchor="end">$150K</text>
+          <text x="76" y="425" text-anchor="end">$0</text>
+          <text x="120" y="440">'25</text>
+          <text x="260" y="440">'27</text>
+          <text x="400" y="440">'29</text>
+          <text x="540" y="440">'31</text>
+          <text x="680" y="440">'33</text>
+        </g>
+      </g>
+      <path class="chart-fill" d="M 80 400 Q 180 380, 260 340 T 420 240 T 580 160 T 740 110 L 740 420 L 80 420 Z" fill="url(#chartGrad)"/>
+      <path class="chart-line" d="M 80 400 Q 180 380, 260 340 T 420 240 T 580 160 T 740 110"
+            fill="none" stroke="#BA0C2F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <g class="chart-dot">
+        <circle cx="740" cy="110" r="14" fill="#BA0C2F" opacity="0.2"/>
+        <circle cx="740" cy="110" r="7" fill="#BA0C2F"/>
+        <circle cx="740" cy="110" r="3" fill="#F5F2EC"/>
+      </g>
+    </svg>
+
+    <div class="title-block">
+      <h1 class="title-reveal">CAPITAL <span class="accent">COACH</span></h1>
+      <p class="subtitle-reveal">The financial playbook for D1 athletes</p>
+      <div class="stat-row">
+        <span class="stat-reveal"><b>01</b>NIL INTELLIGENCE</span>
+        <span class="stat-reveal"><b>02</b>WEALTH STRATEGY</span>
+        <span class="stat-reveal"><b>03</b>LIFETIME CAPITAL</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== APP ========== -->
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#F5F2EC" stroke-width="2.5"><path d="M3 20 L8 14 L13 17 L21 6"/><polyline points="15 6 21 6 21 12"/></svg>
+      </div>
+      <div class="name">CAPITAL COACH<small>EST. 2026</small></div>
+    </div>
+
+    <div class="nav-label">PLAYBOOK</div>
+    <nav class="nav">
+      <a class="active" onclick="go('dashboard',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</a>
+      <a onclick="go('advisor',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>AI Advisor</a>
+      <a onclick="go('deals',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>Deal Analyzer</a>
+    </nav>
+
+    <div class="nav-label">FINANCIALS</div>
+    <nav class="nav">
+      <a onclick="go('tax',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg>Tax Center</a>
+      <a onclick="go('goals',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>Goals</a>
+      <a onclick="go('education',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Education Hub</a>
+    </nav>
+
+    <div class="sb-foot">
+      <div class="sb-foot-row">
+        <div class="avatar">A</div>
+        <div>
+          <div class="who">Athlete Profile</div>
+          <div class="what">D1 · FOOTBALL · JR</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+
+    <!-- ========= DASHBOARD ========= -->
+    <section id="dashboard" class="screen active">
+      <div class="topbar">
+        <div>
+          <div class="crumb">WEEK 12 · FALL SEMESTER</div>
+          <h2>Good morning, Athlete.</h2>
+        </div>
+        <div class="actions">
+          <button class="btn ghost">Export Report</button>
+          <button class="btn" onclick="go('advisor', document.querySelectorAll('.nav a')[1])">Talk to Coach</button>
+        </div>
+      </div>
+
+      <div class="grid dash-hero">
+        <div class="card dark">
+          <div class="card-label"><span>TOTAL NET WORTH</span><span class="badge">LIVE</span></div>
+          <div class="big-num"><span class="unit">$</span>184,250</div>
+          <div class="delta up">▲ $12,480 (7.2%) this month</div>
+          <div class="portfolio-chart">
+            <svg viewBox="0 0 600 180" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="pGrad" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stop-color="#BA0C2F" stop-opacity="0.5"/>
+                  <stop offset="100%" stop-color="#BA0C2F" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M0 140 L50 135 L100 128 L150 130 L200 115 L250 110 L300 95 L350 88 L400 75 L450 68 L500 55 L550 42 L600 28 L600 180 L0 180 Z" fill="url(#pGrad)"/>
+              <path d="M0 140 L50 135 L100 128 L150 130 L200 115 L250 110 L300 95 L350 88 L400 75 L450 68 L500 55 L550 42 L600 28" fill="none" stroke="#F5F2EC" stroke-width="2.5" stroke-linejoin="round"/>
+              <g font-family="JetBrains Mono" font-size="9" fill="rgba(245,242,236,0.4)">
+                <text x="0" y="170">JAN</text><text x="150" y="170">APR</text><text x="300" y="170">JUL</text><text x="450" y="170">OCT</text><text x="570" y="170">NOW</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">PORTFOLIO ALLOCATION</div>
+          <svg viewBox="0 0 200 200" style="width:100%;max-height:180px">
+            <circle cx="100" cy="100" r="70" fill="none" stroke="#F0EDE6" stroke-width="26"/>
+            <circle cx="100" cy="100" r="70" fill="none" stroke="#BA0C2F" stroke-width="26" stroke-dasharray="197.9 439.8" transform="rotate(-90 100 100)"/>
+            <circle cx="100" cy="100" r="70" fill="none" stroke="#141417" stroke-width="26" stroke-dasharray="131.9 439.8" stroke-dashoffset="-197.9" transform="rotate(-90 100 100)"/>
+            <circle cx="100" cy="100" r="70" fill="none" stroke="#D4A017" stroke-width="26" stroke-dasharray="65.9 439.8" stroke-dashoffset="-329.9" transform="rotate(-90 100 100)"/>
+            <text x="100" y="96" text-anchor="middle" font-family="Anton" font-size="24" fill="#141417">8</text>
+            <text x="100" y="116" text-anchor="middle" font-family="JetBrains Mono" font-size="8" fill="#6B6B72" letter-spacing="2">HOLDINGS</text>
+          </svg>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:12px">
+            <div style="display:flex;justify-content:space-between"><span><span style="display:inline-block;width:8px;height:8px;background:#BA0C2F;margin-right:6px"></span>Equities</span><span class="mono">45%</span></div>
+            <div style="display:flex;justify-content:space-between"><span><span style="display:inline-block;width:8px;height:8px;background:#141417;margin-right:6px"></span>Bonds / Fixed</span><span class="mono">30%</span></div>
+            <div style="display:flex;justify-content:space-between"><span><span style="display:inline-block;width:8px;height:8px;background:#D4A017;margin-right:6px"></span>Cash / HYSA</span><span class="mono">15%</span></div>
+            <div style="display:flex;justify-content:space-between"><span><span style="display:inline-block;width:8px;height:8px;background:#F0EDE6;margin-right:6px"></span>Alternatives</span><span class="mono">10%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="quickstats">
+        <div class="qstat">
+          <div class="label">YTD NIL EARNINGS</div>
+          <div class="val">$87,300</div>
+          <div class="sub">across 6 brand partnerships</div>
+        </div>
+        <div class="qstat">
+          <div class="label">EST. Q4 TAX RESERVE</div>
+          <div class="val">$21,825</div>
+          <div class="sub">25% of YTD earnings set aside</div>
+        </div>
+        <div class="qstat">
+          <div class="label">DRAFT-READY FUND</div>
+          <div class="val">$62,140</div>
+          <div class="sub">71% to $87K target</div>
+        </div>
+      </div>
+
+      <div class="grid split">
+        <div class="card">
+          <div class="card-label"><span>RECENT NIL DEALS</span><span class="mono" style="color:var(--mute)">6 ACTIVE</span></div>
+          <div class="nil-list">
+            <div class="nil-item">
+              <div>
+                <div class="brand">Nike — Social Campaign</div>
+                <div class="meta">PAID · NOV 3</div>
+              </div>
+              <div class="amt">$18,500</div>
+            </div>
+            <div class="nil-item">
+              <div>
+                <div class="brand">Local Auto Dealership</div>
+                <div class="meta">PAID · OCT 28</div>
+              </div>
+              <div class="amt">$6,200</div>
+            </div>
+            <div class="nil-item">
+              <div>
+                <div class="brand">Barstool Appearance</div>
+                <div class="meta">PENDING · DUE NOV 22</div>
+              </div>
+              <div class="amt pending">$4,800</div>
+            </div>
+            <div class="nil-item">
+              <div>
+                <div class="brand">Gatorade — Quarterly</div>
+                <div class="meta">PAID · OCT 15</div>
+              </div>
+              <div class="amt">$12,000</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">TOP GOALS</div>
+          <div class="goals">
+            <div class="goal">
+              <div class="goal-row"><span class="name">Draft-Ready Emergency Fund</span><span class="nums">$62,140 / $87,000</span></div>
+              <div class="progress"><div class="bar" style="width:71%"></div></div>
+            </div>
+            <div class="goal">
+              <div class="goal-row"><span class="name">Post-College Condo Down Payment</span><span class="nums">$28,500 / $75,000</span></div>
+              <div class="progress"><div class="bar" style="width:38%"></div></div>
+            </div>
+            <div class="goal">
+              <div class="goal-row"><span class="name">Roth IRA 2026 Contribution</span><span class="nums">$4,900 / $7,000</span></div>
+              <div class="progress"><div class="bar" style="width:70%"></div></div>
+            </div>
+            <div class="goal">
+              <div class="goal-row"><span class="name">Parents' Mortgage Payoff Fund</span><span class="nums">$11,200 / $50,000</span></div>
+              <div class="progress"><div class="bar" style="width:22%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========= AI ADVISOR ========= -->
+    <section id="advisor" class="screen">
+      <div class="topbar">
+        <div><div class="crumb">AI ADVISOR · ALWAYS ON</div><h2>Ask your Coach.</h2></div>
+      </div>
+      <div class="sketch-note">// FUNCTIONAL SKETCH — responses are scripted for demo flow</div>
+
+      <div class="chat-wrap">
+        <div class="chat">
+          <div class="chat-head">
+            <div class="who"><div class="dot"></div><div><strong>Coach AI</strong><br><small>TRAINED ON NIL TAX CODE & PORTFOLIO THEORY</small></div></div>
+            <div class="mono" style="font-size:10px;color:var(--mute);letter-spacing:.15em">SESSION #04</div>
+          </div>
+          <div class="chat-msgs" id="chatMsgs">
+            <div class="msg bot">Hey — I saw the <strong>$18,500 Nike payment</strong> hit yesterday. Want me to walk through how to allocate it?</div>
+            <div class="msg user">yeah what should I do with it</div>
+            <div class="msg bot">Here's my recommendation given your plan:<br><br>→ <strong>$4,625 (25%)</strong> to your tax reserve account<br>→ <strong>$5,550 (30%)</strong> to your Draft-Ready Fund (gets you to ~$68K)<br>→ <strong>$3,700 (20%)</strong> into your Roth IRA — maxes out 2026<br>→ <strong>$4,625 (25%)</strong> to brokerage (VTI/VXUS split)<br><br>Want me to queue these transfers for your review?</div>
+          </div>
+          <div class="chat-input">
+            <input placeholder="Ask anything about your money..." id="chatIn">
+            <button onclick="sendChat()">SEND</button>
+          </div>
+        </div>
+
+        <div class="suggested">
+          <h4>Try asking:</h4>
+          <button onclick="ask('How much do I owe in quarterly taxes?')">How much do I owe in quarterly taxes?</button>
+          <button onclick="ask('Is this new Dunkin deal worth signing?')">Is this new Dunkin deal worth signing?</button>
+          <button onclick="ask('What happens to my money if I go undrafted?')">What happens if I go undrafted?</button>
+          <button onclick="ask('Explain my portfolio allocation like I am 18')">Explain my allocation like I'm 18</button>
+          <button onclick="ask('Should I form an LLC for my NIL income?')">Should I form an LLC for NIL income?</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========= TAX CENTER ========= -->
+    <section id="tax" class="screen">
+      <div class="topbar">
+        <div><div class="crumb">TAX CENTER · 2026 YTD</div><h2>Own your tax picture.</h2></div>
+        <div class="actions"><button class="btn ghost">Download 1099s</button><button class="btn">File with CPA</button></div>
+      </div>
+      <div class="sketch-note">// FUNCTIONAL SKETCH — numbers illustrative</div>
+
+      <div class="grid tax-grid">
+        <div class="tax-main">
+          <div class="tax-hero">
+            <div>
+              <div class="card-label">ESTIMATED TAX OWED</div>
+              <div class="big-num"><span class="unit">$</span>21,825</div>
+              <div class="delta down">Q4 PAYMENT DUE JAN 15, 2027</div>
+            </div>
+            <div style="text-align:right">
+              <div class="card-label">RESERVE BALANCE</div>
+              <div style="font-family:'Anton';font-size:32px;color:var(--green)">$22,400</div>
+              <div style="font-size:11px;color:var(--mute);margin-top:4px">✓ Fully funded</div>
+            </div>
+          </div>
+          <div class="tax-breakdown">
+            <div class="tax-row"><span>NIL Income (YTD)</span><span class="mono">$87,300.00</span></div>
+            <div class="tax-row"><span>Federal (est. 22% bracket)</span><span class="mono">$14,805.00</span></div>
+            <div class="tax-row"><span>Self-Employment (15.3%)</span><span class="mono">$5,820.00</span></div>
+            <div class="tax-row"><span>Georgia State (5.39%)</span><span class="mono">$1,200.00</span></div>
+            <div class="tax-row"><span>TOTAL ESTIMATED</span><span class="mono">$21,825.00</span></div>
+          </div>
+        </div>
+
+        <div class="tax-side">
+          <div class="alert">
+            <div class="label">⚠ ACTION NEEDED</div>
+            <p><strong>Q4 estimated payment</strong> of $5,456 is due <strong>January 15, 2027</strong>. Schedule an EFTPS transfer from your Tax Reserve Account now.</p>
+          </div>
+          <div class="card">
+            <div class="card-label">DEDUCTIONS CAPTURED</div>
+            <div style="font-family:'Anton';font-size:36px">$4,280</div>
+            <div style="font-size:12px;color:var(--mute);margin-top:6px">Mileage to appearances, agent fees, training supplies</div>
+            <button class="btn" style="margin-top:14px;width:100%">Log new expense</button>
+          </div>
+          <div class="card">
+            <div class="card-label">TAX DOCS</div>
+            <div style="font-size:13px;line-height:2">
+              <div>□ W-2 (UGA Athletic Dept) <span style="color:var(--green)">✓</span></div>
+              <div>□ 1099-NEC (Nike) <span style="color:var(--green)">✓</span></div>
+              <div>□ 1099-NEC (Gatorade) <span style="color:var(--mute)">pending</span></div>
+              <div>□ Schedule C <span style="color:var(--mute)">auto-drafted</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========= EDUCATION HUB ========= -->
+    <section id="education" class="screen">
+      <div class="topbar">
+        <div><div class="crumb">EDUCATION HUB · 12 MIN/WEEK</div><h2>Learn the game.</h2></div>
+      </div>
+      <div class="sketch-note">// FUNCTIONAL SKETCH — lessons are concept placeholders</div>
+
+      <div class="grid edu-grid">
+        <div class="lesson"><div class="thumb"><span class="tag">FOUNDATIONS</span><span class="num">01</span></div><div class="body"><h4>NIL Income Isn't a Paycheck</h4><p>Why the IRS treats you as self-employed and what that means for every dollar.</p><div class="meta">6 MIN · VIDEO + QUIZ</div></div></div>
+        <div class="lesson"><div class="thumb"><span class="tag">FOUNDATIONS</span><span class="num">02</span></div><div class="body"><h4>The Quarterly Tax Trap</h4><p>Every athlete who skips estimated payments learns this the expensive way.</p><div class="meta">8 MIN · INTERACTIVE</div></div></div>
+        <div class="lesson"><div class="thumb"><span class="tag">INVESTING</span><span class="num">03</span></div><div class="body"><h4>Index Funds, Decoded</h4><p>Why VTI beats picking stocks — the math that convinces every hedge fund.</p><div class="meta">10 MIN · VIDEO</div></div></div>
+        <div class="lesson"><div class="thumb"><span class="tag">INVESTING</span><span class="num">04</span></div><div class="body"><h4>Roth vs Traditional IRA</h4><p>Which one matters more at your age, and the 22% rule of thumb.</p><div class="meta">7 MIN · READ</div></div></div>
+        <div class="lesson"><div class="thumb"><span class="tag">PROTECTION</span><span class="num">05</span></div><div class="body"><h4>Disability Insurance 101</h4><p>The policy every projected draft pick needs before their senior year.</p><div class="meta">9 MIN · VIDEO</div></div></div>
+        <div class="lesson"><div class="thumb"><span class="tag">PROTECTION</span><span class="num">06</span></div><div class="body"><h4>When Friends Ask for Money</h4><p>Scripts, structures, and the one boundary that saves careers.</p><div class="meta">5 MIN · READ</div></div></div>
+      </div>
+    </section>
+
+    <!-- ========= GOALS ========= -->
+    <section id="goals" class="screen">
+      <div class="topbar">
+        <div><div class="crumb">GOALS · LIFETIME PLAYBOOK</div><h2>Build what you're really playing for.</h2></div>
+        <div class="actions"><button class="btn">+ New Goal</button></div>
+      </div>
+      <div class="sketch-note">// FUNCTIONAL SKETCH</div>
+
+      <div class="goals-hero">
+        <h3>You're 71% of the way to Draft-Ready.</h3>
+        <p>A Draft-Ready Fund covers 12 months of expenses if the draft doesn't go your way or your first contract is delayed. It's the #1 move separating athletes who stay wealthy from those who don't.</p>
+      </div>
+
+      <div class="goals-list">
+        <div class="goal-card">
+          <div class="gc-head"><h4>Draft-Ready Fund</h4><span class="gc-tag active">ACTIVE</span></div>
+          <div class="gc-nums"><div><div class="lbl">Saved</div><div class="val">$62,140</div></div><div><div class="lbl">Target</div><div class="val">$87,000</div></div><div><div class="lbl">By</div><div class="val">APR '27</div></div></div>
+          <div class="progress"><div class="bar" style="width:71%"></div></div>
+        </div>
+        <div class="goal-card">
+          <div class="gc-head"><h4>Condo Down Payment</h4><span class="gc-tag active">ACTIVE</span></div>
+          <div class="gc-nums"><div><div class="lbl">Saved</div><div class="val">$28,500</div></div><div><div class="lbl">Target</div><div class="val">$75,000</div></div><div><div class="lbl">By</div><div class="val">DEC '28</div></div></div>
+          <div class="progress"><div class="bar" style="width:38%"></div></div>
+        </div>
+        <div class="goal-card">
+          <div class="gc-head"><h4>Parents' Mortgage</h4><span class="gc-tag active">ACTIVE</span></div>
+          <div class="gc-nums"><div><div class="lbl">Saved</div><div class="val">$11,200</div></div><div><div class="lbl">Target</div><div class="val">$50,000</div></div><div><div class="lbl">By</div><div class="val">TBD</div></div></div>
+          <div class="progress"><div class="bar" style="width:22%"></div></div>
+        </div>
+        <div class="goal-card">
+          <div class="gc-head"><h4>Business Seed (Post-Career)</h4><span class="gc-tag">PLANNING</span></div>
+          <div class="gc-nums"><div><div class="lbl">Saved</div><div class="val">$0</div></div><div><div class="lbl">Target</div><div class="val">$100,000</div></div><div><div class="lbl">By</div><div class="val">2030</div></div></div>
+          <div class="progress"><div class="bar" style="width:0%"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========= DEAL ANALYZER ========= -->
+    <section id="deals" class="screen">
+      <div class="topbar">
+        <div><div class="crumb">DEAL ANALYZER · NEW OFFER</div><h2>Is this deal worth it?</h2></div>
+      </div>
+      <div class="sketch-note">// FUNCTIONAL SKETCH — grade is computed from form inputs</div>
+
+      <div class="grid deal-wrap">
+        <div class="deal-form">
+          <h3>Deal Details</h3>
+          <div class="field"><label>Brand</label><input value="Dunkin' — Social Campaign" id="df1"></div>
+          <div class="field"><label>Offer Amount ($)</label><input type="number" value="8500" id="df2" oninput="scoreDeal()"></div>
+          <div class="field"><label>Deliverables Required</label><select id="df3" onchange="scoreDeal()"><option>2 Instagram posts, 3 stories</option><option>5 TikToks + 2 appearances</option><option>1 post, exclusivity clause</option></select></div>
+          <div class="field"><label>Exclusivity Period</label><select id="df4" onchange="scoreDeal()"><option>None</option><option>30 days</option><option>90 days</option><option>6 months</option></select></div>
+          <div class="field"><label>Usage Rights</label><select id="df5" onchange="scoreDeal()"><option>Social only</option><option>Social + paid ads</option><option>All media, perpetuity</option></select></div>
+          <div class="field"><label>Estimated Hours</label><input type="number" value="6" id="df6" oninput="scoreDeal()"></div>
+          <button class="btn" style="width:100%;margin-top:10px" onclick="scoreDeal()">Re-analyze</button>
+        </div>
+        <div class="deal-output">
+          <div class="card-label" style="color:rgba(245,242,236,.5);position:relative">COACH'S VERDICT</div>
+          <div class="deal-score">
+            <div class="ring">
+              <svg viewBox="0 0 140 140">
+                <circle cx="70" cy="70" r="60" fill="none" stroke="rgba(245,242,236,0.1)" stroke-width="10"/>
+                <circle id="scoreRing" cx="70" cy="70" r="60" fill="none" stroke="#BA0C2F" stroke-width="10" stroke-dasharray="377" stroke-dashoffset="94" transform="rotate(-90 70 70)" stroke-linecap="round"/>
+              </svg>
+              <div class="grade" id="scoreGrade">A-</div>
+            </div>
+            <div style="font-family:'JetBrains Mono';font-size:11px;letter-spacing:.2em;color:rgba(245,242,236,.6);margin-top:8px" id="scoreLabel">STRONG DEAL · SIGN IT</div>
+          </div>
+          <div class="deal-details">
+            <div class="dd"><span class="k">Effective $/hour</span><span id="dEff">$1,417/hr</span></div>
+            <div class="dd"><span class="k">Vs. your average</span><span id="dAvg">+184%</span></div>
+            <div class="dd"><span class="k">Exclusivity risk</span><span id="dExcl">Low</span></div>
+            <div class="dd"><span class="k">Usage rights</span><span id="dUse">Standard</span></div>
+            <div class="dd"><span class="k">Est. post-tax take</span><span id="dTax">$6,290</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Three.js import map for ES module version -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.module.min.js"
+  }
+}
+</script>
+
+<script type="module">
+  import * as THREE from 'three';
+
+  // ===== SCENE SETUP =====
+  const canvas = document.getElementById('threeCanvas');
+  const stage = canvas.parentElement;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x0A0A0B, 10, 30);
+
+  const camera = new THREE.PerspectiveCamera(32, 16/10, 0.1, 100);
+  camera.position.set(0, 2.4, 10);
+  camera.lookAt(0, 1.4, 0);
+
+  function resize(){
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w/h;
+    camera.updateProjectionMatrix();
+  }
+  resize(); window.addEventListener('resize', resize);
+
+  // ===== LIGHTING =====
+  scene.add(new THREE.AmbientLight(0x2a1a1f, 0.55));
+  const key = new THREE.DirectionalLight(0xffe6d5, 1.1);
+  key.position.set(5, 8, 6); key.castShadow = true;
+  key.shadow.mapSize.set(1024,1024);
+  key.shadow.camera.left = -8; key.shadow.camera.right = 8;
+  key.shadow.camera.top = 8; key.shadow.camera.bottom = -2;
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xBA0C2F, 0.9);
+  rim.position.set(-6, 4, -3); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0x6080ff, 0.3);
+  fill.position.set(-3, 2, 5); scene.add(fill);
+
+  // Court floor
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(10, 48),
+    new THREE.MeshStandardMaterial({ color:0x141417, roughness:0.85, metalness:0.1 })
+  );
+  floor.rotation.x = -Math.PI/2;
+  floor.position.y = 0;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // ===== MATERIALS =====
+  const matSkin    = new THREE.MeshStandardMaterial({ color:0xD4A77C, roughness:0.7 });
+  const matJersey  = new THREE.MeshStandardMaterial({ color:0xBA0C2F, roughness:0.5 });
+  const matJerseyD = new THREE.MeshStandardMaterial({ color:0x8A0923, roughness:0.5 });
+  const matShorts  = new THREE.MeshStandardMaterial({ color:0x141417, roughness:0.6 });
+  const matShoe    = new THREE.MeshStandardMaterial({ color:0xF5F2EC, roughness:0.4 });
+  const matHelmet  = new THREE.MeshStandardMaterial({ color:0x141417, roughness:0.25, metalness:0.5 });
+  const matHair    = new THREE.MeshStandardMaterial({ color:0x1a0e08, roughness:0.9 });
+  const matBball   = new THREE.MeshStandardMaterial({ color:0xd26a1c, roughness:0.75 });
+  const matFball   = new THREE.MeshStandardMaterial({ color:0x6b3410, roughness:0.55 });
+  const matBaseball= new THREE.MeshStandardMaterial({ color:0xf5efe0, roughness:0.4 });
+  const matBat     = new THREE.MeshStandardMaterial({ color:0xb88658, roughness:0.5 });
+
+  // ===== CHARACTER BUILDER =====
+  // Returns { group, parts: { head, torso, upperArmL, forearmL, upperArmR, forearmR,
+  //   thighL, shinL, thighR, shinR, handL, handR } }
+  function buildCharacter({ uniform='jersey', number='00', helmet=null, hair=true }){
+    const g = new THREE.Group();
+    const parts = {};
+
+    const jerseyMat = uniform === 'jersey' ? matJersey : matJersey;
+
+    // Torso (tapered box)
+    const torsoGeo = new THREE.BoxGeometry(0.75, 1.0, 0.42);
+    const torso = new THREE.Mesh(torsoGeo, jerseyMat);
+    torso.position.y = 1.55; torso.castShadow = true;
+    g.add(torso); parts.torso = torso;
+
+    // Jersey number plate (front)
+    const numCanvas = document.createElement('canvas');
+    numCanvas.width = 128; numCanvas.height = 160;
+    const nx = numCanvas.getContext('2d');
+    nx.fillStyle = '#BA0C2F'; nx.fillRect(0,0,128,160);
+    nx.fillStyle = '#F5F2EC';
+    nx.font = 'bold 80px Anton, Impact, sans-serif';
+    nx.textAlign = 'center'; nx.textBaseline = 'middle';
+    nx.fillText(number, 64, 90);
+    nx.font = 'bold 18px sans-serif';
+    nx.fillText('DAWGS', 64, 28);
+    const numTex = new THREE.CanvasTexture(numCanvas);
+    const numPlate = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.7, 0.9),
+      new THREE.MeshBasicMaterial({ map:numTex })
+    );
+    numPlate.position.set(0, 1.55, 0.212);
+    g.add(numPlate);
+
+    // Pelvis/hip block
+    const hip = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.25, 0.38), matShorts);
+    hip.position.y = 1.0; hip.castShadow = true;
+    g.add(hip);
+
+    // Neck
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.15, 12), matSkin);
+    neck.position.y = 2.15; g.add(neck);
+
+    // Head group (for helmet attachment)
+    const headG = new THREE.Group();
+    headG.position.y = 2.35;
+    g.add(headG);
+    parts.head = headG;
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 16), matSkin);
+    head.castShadow = true; headG.add(head);
+
+    // Facial features
+    const eyeGeo = new THREE.SphereGeometry(0.025, 8, 6);
+    const eyeMat = new THREE.MeshStandardMaterial({ color:0x141417 });
+    const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.07,0.03,0.19); headG.add(eyeL);
+    const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.07,0.03,0.19); headG.add(eyeR);
+    // Eye whites
+    const whiteMat = new THREE.MeshStandardMaterial({ color:0xf5f2ec });
+    const whiteGeo = new THREE.SphereGeometry(0.035, 8, 6);
+    const whL = new THREE.Mesh(whiteGeo, whiteMat); whL.position.set(-0.07,0.03,0.185); whL.scale.z=0.4; headG.add(whL);
+    const whR = new THREE.Mesh(whiteGeo, whiteMat); whR.position.set(0.07,0.03,0.185); whR.scale.z=0.4; headG.add(whR);
+    eyeL.position.z = 0.195; eyeR.position.z = 0.195;
+    // Eyebrows
+    const browGeo = new THREE.BoxGeometry(0.07, 0.015, 0.02);
+    const browMat = new THREE.MeshStandardMaterial({ color:0x1a0e08 });
+    const browL = new THREE.Mesh(browGeo, browMat); browL.position.set(-0.07, 0.09, 0.2); browL.rotation.z = 0.15; headG.add(browL);
+    const browR = new THREE.Mesh(browGeo, browMat); browR.position.set(0.07, 0.09, 0.2); browR.rotation.z = -0.15; headG.add(browR);
+    // Nose
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 6), matSkin);
+    nose.position.set(0, -0.02, 0.22); nose.rotation.x = Math.PI/2; headG.add(nose);
+    // Mouth
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.012, 0.01), new THREE.MeshStandardMaterial({color:0x7a3a2a}));
+    mouth.position.set(0, -0.1, 0.205); headG.add(mouth);
+    // Ears
+    const earGeo = new THREE.SphereGeometry(0.04, 8, 6);
+    const earL = new THREE.Mesh(earGeo, matSkin); earL.position.set(-0.2, 0, 0); earL.scale.set(0.6,1,0.8); headG.add(earL);
+    const earR = new THREE.Mesh(earGeo, matSkin); earR.position.set(0.2, 0, 0); earR.scale.set(0.6,1,0.8); headG.add(earR);
+
+    // Hair or helmet
+    if(helmet === 'football'){
+      const hlm = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16), matHelmet);
+      hlm.scale.set(1, 0.95, 1.05); hlm.position.y = 0.04; hlm.castShadow=true; headG.add(hlm);
+      // Red stripe down helmet
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.05,0.5,0.02), matJersey);
+      stripe.position.set(0,0.04,0.26); headG.add(stripe);
+      // Facemask
+      const fmMat = new THREE.MeshStandardMaterial({color:0xf5f2ec, roughness:0.3, metalness:0.4});
+      for(let i=0;i<3;i++){
+        const bar = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.008, 6, 16, Math.PI), fmMat);
+        bar.position.set(0, -0.02 - i*0.05, 0.05); bar.rotation.x = Math.PI/2;
+        headG.add(bar);
+      }
+    } else if(helmet === 'baseball'){
+      const hlm = new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 16, 0, Math.PI*2, 0, Math.PI*0.55), matHelmet);
+      hlm.position.y = 0.05; hlm.castShadow=true; headG.add(hlm);
+      // Brim
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.22,0.02,16,1,false, -Math.PI/2, Math.PI), matHelmet);
+      brim.position.set(0, 0.02, 0.15); brim.rotation.x = 0.1;
+      headG.add(brim);
+    } else if(hair){
+      // Short hair cap
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.225, 20, 16, 0, Math.PI*2, 0, Math.PI*0.5), matHair);
+      h.position.y = 0.04; headG.add(h);
+    }
+
+    // ARMS — shoulder pivot at top of upper arm
+    function makeArm(side){
+      // Shoulder (pivot at origin, arm hangs down)
+      const shoulder = new THREE.Group();
+      shoulder.position.set(side * 0.45, 2.05, 0);
+      g.add(shoulder);
+
+      // Upper arm
+      const up = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.42, 12), jerseyMat);
+      up.position.y = -0.21; up.castShadow = true;
+      shoulder.add(up);
+
+      // Elbow pivot
+      const elbow = new THREE.Group();
+      elbow.position.y = -0.42;
+      shoulder.add(elbow);
+
+      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.4, 12), matSkin);
+      fore.position.y = -0.2; fore.castShadow = true;
+      elbow.add(fore);
+
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), matSkin);
+      hand.position.y = -0.42; hand.castShadow = true; hand.scale.set(1,0.9,0.7);
+      elbow.add(hand);
+
+      return { shoulder, elbow, hand };
+    }
+    const armL = makeArm(-1), armR = makeArm(1);
+    parts.shoulderL = armL.shoulder; parts.elbowL = armL.elbow; parts.handL = armL.hand;
+    parts.shoulderR = armR.shoulder; parts.elbowR = armR.elbow; parts.handR = armR.hand;
+
+    // LEGS
+    function makeLeg(side){
+      const hipJ = new THREE.Group();
+      hipJ.position.set(side * 0.18, 0.9, 0);
+      g.add(hipJ);
+
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.48, 12), matShorts);
+      thigh.position.y = -0.24; thigh.castShadow = true;
+      hipJ.add(thigh);
+
+      const knee = new THREE.Group();
+      knee.position.y = -0.48;
+      hipJ.add(knee);
+
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.46, 12), matSkin);
+      shin.position.y = -0.23; shin.castShadow = true;
+      knee.add(shin);
+
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.32), matShoe);
+      shoe.position.set(0, -0.48, 0.05); shoe.castShadow = true;
+      knee.add(shoe);
+
+      return { hipJ, knee };
+    }
+    const legL = makeLeg(-1), legR = makeLeg(1);
+    parts.hipL = legL.hipJ; parts.kneeL = legL.knee;
+    parts.hipR = legR.hipJ; parts.kneeR = legR.knee;
+
+    parts.root = g;
+    return { group:g, parts };
+  }
+
+  // ===== BUILD SCENE CHARACTERS =====
+  // Basketball player (left side)
+  const bbal = buildCharacter({ number:'24', hair:true });
+  bbal.group.position.set(-4.2, 0, 0);
+  bbal.group.rotation.y = 0.3;
+  scene.add(bbal.group);
+
+  // QB (center)
+  const qb = buildCharacter({ number:'08', helmet:'football' });
+  qb.group.position.set(-0.3, 0, -0.5);
+  qb.group.rotation.y = -0.2;
+  qb.group.visible = false;
+  scene.add(qb.group);
+
+  // Batter (right side)
+  const bat = buildCharacter({ number:'11', helmet:'baseball' });
+  bat.group.position.set(3.8, 0, 0);
+  bat.group.rotation.y = -0.6;
+  bat.group.visible = false;
+  scene.add(bat.group);
+
+  // ===== PROPS =====
+  // Basketball
+  const basketball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 16), matBball);
+  basketball.castShadow = true;
+  basketball.visible = false;
+  scene.add(basketball);
+  // Seams on basketball
+  const seamMat = new THREE.MeshStandardMaterial({ color:0x1a0a05 });
+  const seam1 = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.005, 4, 32), seamMat); basketball.add(seam1);
+  const seam2 = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.005, 4, 32), seamMat); seam2.rotation.x = Math.PI/2; basketball.add(seam2);
+  const seam3 = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.005, 4, 32), seamMat); seam3.rotation.y = Math.PI/2; basketball.add(seam3);
+
+  // Football
+  const football = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), matFball);
+  football.scale.set(1.8, 1, 1);
+  football.castShadow = true; football.visible = false;
+  scene.add(football);
+  // Laces
+  const lacesMat = new THREE.MeshStandardMaterial({color:0xf5f2ec});
+  for(let i=0;i<5;i++){
+    const lace = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.01,0.005), lacesMat);
+    lace.position.set(-0.05 + i*0.025, 0.12, 0);
+    football.add(lace);
+  }
+
+  // Baseball
+  const baseball = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), matBaseball);
+  baseball.castShadow = true; baseball.visible = false;
+  scene.add(baseball);
+  const baseSeam = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.003, 4, 32), new THREE.MeshStandardMaterial({color:0xBA0C2F}));
+  baseSeam.rotation.x = 0.5; baseball.add(baseSeam);
+
+  // Bat (attached to batter's hands)
+  const batObj = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.025, 0.95, 12), matBat);
+  batObj.rotation.z = Math.PI/2;
+  batObj.position.set(0.45, 0, 0);
+  batObj.castShadow = true; batObj.visible = false;
+  scene.add(batObj);
+
+  // Crack flash
+  const crackGeo = new THREE.SphereGeometry(0.3, 16, 12);
+  const crackMat = new THREE.MeshBasicMaterial({ color:0xffe680, transparent:true, opacity:0 });
+  const crack = new THREE.Mesh(crackGeo, crackMat);
+  scene.add(crack);
+
+  // ===== ANIMATION HELPERS =====
+  const clock = new THREE.Clock();
+  // Smoothstep / easing
+  const ease = t => t<0 ? 0 : t>1 ? 1 : t*t*(3-2*t);
+  const easeOut = t => 1 - Math.pow(1 - Math.max(0,Math.min(1,t)), 3);
+  const easeIn  = t => Math.pow(Math.max(0,Math.min(1,t)), 3);
+  // Time-window helper: returns 0→1 progress within [t0, t1], else clamped
+  function phase(now, t0, t1){
+    if(now < t0) return 0;
+    if(now > t1) return 1;
+    return (now - t0) / (t1 - t0);
+  }
+  // Active indicator (strictly within window)
+  function active(now, t0, t1){ return now >= t0 && now <= t1; }
+  // Lerp
+  const lerp = (a,b,t) => a + (b-a) * t;
+
+  // ===== POSE UTILITIES =====
+  // Set character to a base "neutral" pose (arms at sides, legs straight)
+  function reset(c){
+    const p = c.parts;
+    p.shoulderL.rotation.set(0,0,0.05);
+    p.shoulderR.rotation.set(0,0,-0.05);
+    p.elbowL.rotation.set(0,0,0);
+    p.elbowR.rotation.set(0,0,0);
+    p.hipL.rotation.set(0,0,0);
+    p.hipR.rotation.set(0,0,0);
+    p.kneeL.rotation.set(0,0,0);
+    p.kneeR.rotation.set(0,0,0);
+    p.head.rotation.set(0,0,0);
+    c.group.position.y = 0;
+  }
+  reset(bbal); reset(qb); reset(bat);
+
+  // ===== MASTER TIMELINE =====
+  // All times in seconds from landing start.
+  const TL = {
+    // Basketball player
+    bbStart: 0.2, bbDipEnd: 1.0, bbApex: 1.7, bbRelease: 1.8, bbLand: 2.4, bbExit: 3.2,
+    // Ball travel basketball→QB (visible)
+    ballStart: 1.8, ballMid: 2.6, ballEnd: 3.4,
+    // QB
+    qbAppear: 2.3, qbDropEnd: 3.3, qbWindEnd: 3.8, qbReleaseStart:3.8, qbRelease: 4.3, qbExit: 5.2,
+    // Football spiral
+    fbStart: 4.3, fbEnd: 5.6,
+    // Batter
+    batAppear: 4.6, batLoadEnd: 5.7, batStride: 5.9, batContact: 6.3, batFinish: 6.9, batExit: 7.4,
+    // Baseball
+    pitchStart: 5.6, pitchContact: 6.3,
+    hitStart: 6.3, hitEnd: 7.4,
+    // End
+    END: 8.5
+  };
+
+  // ===== PER-FRAME ANIMATION =====
+  function animate(){
+    const t = clock.getElapsedTime();
+
+    // ----- BASKETBALL PLAYER: dip → jump → shoot → land -----
+    if(t < TL.bbExit){
+      const p = bbal.parts;
+      // Phase: dip (crouch)
+      const pDip = phase(t, TL.bbStart, TL.bbDipEnd);
+      // Phase: launch up to apex
+      const pLaunch = phase(t, TL.bbDipEnd, TL.bbApex);
+      // Phase: land back
+      const pLand = phase(t, TL.bbApex, TL.bbLand);
+
+      // Vertical position: dip down, then up to apex, then back
+      const dipY = -0.25 * ease(pDip);
+      const apexY = 1.1 * ease(pLaunch) - 0.25 * (1 - ease(pLaunch));
+      const landY = apexY * (1 - ease(pLand));
+      bbal.group.position.y = t < TL.bbDipEnd ? dipY : (t < TL.bbApex ? apexY : landY);
+
+      // Leg crouch: bend knees during dip, extend during launch
+      const kneeBend = t < TL.bbDipEnd ? (1.0 * ease(pDip))
+                        : t < TL.bbApex ? (1.0 - 1.0*ease(pLaunch))
+                        : 0 + 0.3*ease(pLand)*(1-ease(pLand))*4;
+      p.hipL.rotation.x = -kneeBend * 0.6;
+      p.hipR.rotation.x = -kneeBend * 0.6;
+      p.kneeL.rotation.x = kneeBend * 1.2;
+      p.kneeR.rotation.x = kneeBend * 1.2;
+
+      // Shooting arm (right): wind up, extend overhead, release at apex, follow through
+      // Start: arm down at side. Mid: ball at chest. Release: arm fully up.
+      const pArm = phase(t, TL.bbDipEnd, TL.bbRelease);
+      // Rotate shoulder so arm goes UP and FORWARD
+      p.shoulderR.rotation.x = lerp(0.3, -2.5, ease(pArm)); // up
+      p.shoulderR.rotation.z = lerp(-0.05, -0.2, ease(pArm));
+      p.elbowR.rotation.x = lerp(1.5, 0.0, ease(pArm)); // bent → straight at release
+      // Follow through after release
+      if(t > TL.bbRelease){
+        const pFollow = phase(t, TL.bbRelease, TL.bbLand);
+        p.shoulderR.rotation.x = lerp(-2.5, -2.2, pFollow);
+        p.elbowR.rotation.x = lerp(0, 0.6, pFollow); // wrist snap
+      }
+
+      // Balance arm (left): comes up for support
+      p.shoulderL.rotation.x = lerp(0.1, -1.4, ease(pArm));
+      p.shoulderL.rotation.z = lerp(0.05, 0.5, ease(pArm));
+      p.elbowL.rotation.x = lerp(1.0, 1.2, ease(pArm));
+
+      // Head tilts up slightly to look at hoop
+      p.head.rotation.x = lerp(0, -0.15, ease(pArm));
+
+      // Exit: fade character out by moving offscreen/sinking
+      if(t > TL.bbLand){
+        const pOut = phase(t, TL.bbLand, TL.bbExit);
+        bbal.group.position.x = -4.2 - 2 * ease(pOut);
+        bbal.group.position.y -= 0.5 * ease(pOut);
+        // Fade via scaling opacity on materials? Simpler: shrink
+        const s = 1 - 0.3 * ease(pOut);
+        bbal.group.scale.set(s,s,s);
+      }
+    } else {
+      bbal.group.visible = false;
+    }
+
+    // ----- BASKETBALL BALL: from shooter's hand to QB position -----
+    if(t >= TL.ballStart && t <= TL.ballEnd){
+      basketball.visible = true;
+      const pBall = phase(t, TL.ballStart, TL.ballEnd);
+      // Start position (near shooter's right hand at apex): roughly (-3.8, 3.5, 0)
+      // End position: fade away near center (the ball completes its arc)
+      const sx = -3.8, sy = 3.5, sz = 0;
+      const ex = -1.5, ey = 2.2, ez = -0.3;
+      basketball.position.x = lerp(sx, ex, pBall);
+      // Parabolic height
+      basketball.position.y = lerp(sy, ey, pBall) + 1.2 * Math.sin(pBall * Math.PI);
+      basketball.position.z = lerp(sz, ez, pBall);
+      basketball.rotation.x += 0.15;
+      basketball.rotation.z += 0.1;
+      // Fade out at end
+      if(pBall > 0.85) basketball.material.opacity = lerp(1, 0, (pBall-0.85)/0.15);
+      basketball.material.transparent = true;
+    } else if(t > TL.ballEnd){
+      basketball.visible = false;
+    }
+
+    // ----- QB: drop back, wind up, throw -----
+    if(t >= TL.qbAppear && t < TL.qbExit){
+      qb.group.visible = true;
+      const p = qb.parts;
+      // Entry: slight fade in via scale
+      const pIn = phase(t, TL.qbAppear, TL.qbAppear + 0.3);
+      qb.group.scale.setScalar(0.5 + 0.5 * ease(pIn));
+
+      // Drop back: step backward (z positive = toward camera here since qb faces -z)
+      const pDrop = phase(t, TL.qbAppear, TL.qbDropEnd);
+      qb.group.position.z = lerp(-0.5, 0.3, ease(pDrop));
+      // Plant: brief pause
+      // Throw motion: starts TL.qbWindEnd
+      const pThrow = phase(t, TL.qbWindEnd, TL.qbRelease);
+
+      // Throwing arm (right): wound back, whips forward
+      // Wind: arm up and back (shoulder rotation.x negative = back)
+      const windLevel = ease(phase(t, TL.qbAppear + 0.3, TL.qbWindEnd));
+      const releaseLevel = ease(pThrow);
+      // Combined: from neutral → wound back → released forward
+      p.shoulderR.rotation.x = lerp(0, -2.0, windLevel) + lerp(0, 2.8, releaseLevel);
+      p.shoulderR.rotation.y = lerp(0, 0.3, windLevel) + lerp(0, -0.8, releaseLevel);
+      p.elbowR.rotation.x = lerp(1.4, 1.8, windLevel) + lerp(0, -1.3, releaseLevel);
+
+      // Off arm (left): comes up pointing forward
+      p.shoulderL.rotation.x = lerp(0, -0.8, windLevel);
+      p.elbowL.rotation.x = lerp(1.0, 1.2, windLevel);
+
+      // Stride forward on throw
+      const pStride = phase(t, TL.qbWindEnd, TL.qbRelease + 0.3);
+      qb.group.position.z = lerp(qb.group.position.z, -0.4, ease(pStride));
+      // Plant leg (left) stays, stride leg (right) steps forward
+      p.hipR.rotation.x = lerp(0, -0.5, ease(pStride));
+      p.kneeR.rotation.x = lerp(0, 0.7, ease(pStride));
+      p.hipL.rotation.x = lerp(0, 0.2, ease(pStride));
+
+      // Body rotation
+      qb.group.rotation.y = -0.2 + lerp(0, 0.5, releaseLevel) - lerp(0, 0.3, windLevel);
+
+      // Exit
+      if(t > TL.qbRelease + 0.5){
+        const pOut = phase(t, TL.qbRelease + 0.5, TL.qbExit);
+        qb.group.position.x = -0.3 - 1 * ease(pOut);
+        const s = qb.group.scale.x * (1 - 0.4 * ease(pOut));
+        qb.group.scale.setScalar(Math.max(0.2, s));
+      }
+    } else if(t >= TL.qbExit){
+      qb.group.visible = false;
+    }
+
+    // ----- FOOTBALL: spiral from QB to batter -----
+    if(t >= TL.fbStart && t <= TL.fbEnd){
+      football.visible = true;
+      const pF = phase(t, TL.fbStart, TL.fbEnd);
+      const sx = 0.2, sy = 2.4, sz = 0;
+      const ex = 3.8, ey = 2.0, ez = 0.2;
+      football.position.x = lerp(sx, ex, pF);
+      football.position.y = lerp(sy, ey, pF) + 0.8 * Math.sin(pF * Math.PI);
+      football.position.z = lerp(sz, ez, pF);
+      // Spiral
+      football.rotation.x = pF * 25;
+      football.rotation.y = pF * 3;
+      if(pF > 0.85){
+        football.material.transparent = true;
+        football.material.opacity = lerp(1, 0, (pF-0.85)/0.15);
+      }
+    } else if(t > TL.fbEnd){
+      football.visible = false;
+    }
+
+    // ----- BATTER: load, stride, swing -----
+    if(t >= TL.batAppear && t < TL.batExit){
+      bat.group.visible = true;
+      batObj.visible = true;
+      const p = bat.parts;
+
+      const pIn = phase(t, TL.batAppear, TL.batAppear + 0.3);
+      bat.group.scale.setScalar(0.5 + 0.5 * ease(pIn));
+
+      // Load phase: bat held back high, weight on back leg
+      const pLoad = phase(t, TL.batAppear + 0.3, TL.batLoadEnd);
+      // Stride: front leg steps, hip rotates
+      const pStride = phase(t, TL.batLoadEnd, TL.batStride);
+      // Swing: bat whips through contact
+      const pSwing = phase(t, TL.batStride, TL.batContact);
+      // Follow through
+      const pFollow = phase(t, TL.batContact, TL.batFinish);
+
+      // Both arms hold bat high behind head during load
+      // Shoulder-right (back arm): up and back
+      p.shoulderR.rotation.x = lerp(0, -1.3, ease(pLoad)) + lerp(0, 1.0, ease(pSwing)) + lerp(0, 1.5, ease(pFollow));
+      p.shoulderR.rotation.z = lerp(-0.05, -0.8, ease(pLoad)) + lerp(0, 0.9, ease(pSwing));
+      p.elbowR.rotation.x = lerp(0, 1.8, ease(pLoad)) + lerp(0, -0.8, ease(pSwing));
+      // Lead arm (left): extends across body
+      p.shoulderL.rotation.x = lerp(0, -1.4, ease(pLoad)) + lerp(0, 1.2, ease(pSwing)) + lerp(0, 1.3, ease(pFollow));
+      p.shoulderL.rotation.z = lerp(0.05, 0.9, ease(pLoad)) + lerp(0, -1.0, ease(pSwing));
+      p.elbowL.rotation.x = lerp(0, 1.5, ease(pLoad)) + lerp(0, -1.0, ease(pSwing));
+
+      // Body rotation: load (coiled back), swing (unwinds powerfully forward)
+      bat.group.rotation.y = -0.6 - 0.3 * ease(pLoad) + 1.1 * ease(pSwing) + 0.3*ease(pFollow);
+
+      // Stride: front leg (left, since batter faces left) steps
+      p.hipL.rotation.x = lerp(0, -0.4, ease(pStride));
+      p.kneeL.rotation.x = lerp(0, 0.6, ease(pStride));
+      // Back leg pivots
+      p.hipR.rotation.y = lerp(0, 0.4, ease(pSwing));
+
+      // Bat position: attached to batter's hands. Approximate by positioning in world space
+      // relative to the batter's arm rotation. Simpler: animate bat directly.
+      // During load: bat is up and back (behind head)
+      // During swing: bat whips through horizontal plane
+      // During follow-through: bat ends high over shoulder
+      const loadLvl = ease(pLoad) - ease(pSwing);
+      const swingLvl = ease(pSwing);
+      const followLvl = ease(pFollow);
+
+      // Bat origin: roughly at batter's hands (approx 0.5m forward of spine, 1.7m up)
+      const batBaseX = bat.group.position.x - 0.2;
+      const batBaseY = 1.8;
+      const batBaseZ = 0.3;
+
+      batObj.position.set(batBaseX, batBaseY, batBaseZ);
+      // Bat rotations: Z controls forward lean, Y controls swing plane rotation
+      batObj.rotation.set(
+        0,
+        lerp(0, 3.0, swingLvl) + lerp(0, 1.2, followLvl), // swing through
+        lerp(1.2, 2.4, loadLvl) + lerp(0, -3.0, swingLvl) + lerp(0, -1.0, followLvl) // Z: held up → through → over shoulder
+      );
+
+      // Exit
+      if(t > TL.batFinish){
+        const pOut = phase(t, TL.batFinish, TL.batExit);
+        bat.group.position.x = 3.8 + 1 * ease(pOut);
+        const s = bat.group.scale.x * (1 - 0.4 * ease(pOut));
+        bat.group.scale.setScalar(Math.max(0.2, s));
+      }
+    } else if(t >= TL.batExit){
+      bat.group.visible = false;
+      batObj.visible = false;
+    }
+
+    // ----- BASEBALL: pitched in, hit, launched -----
+    if(t >= TL.pitchStart && t < TL.pitchContact){
+      baseball.visible = true;
+      const pP = phase(t, TL.pitchStart, TL.pitchContact);
+      // From pitcher (far side, offscreen) to contact zone in front of batter
+      const sx = 6, sy = 1.8, sz = 0;
+      const ex = 3.6, ey = 1.6, ez = 0.3;
+      baseball.position.x = lerp(sx, ex, pP);
+      baseball.position.y = lerp(sy, ey, pP);
+      baseball.position.z = lerp(sz, ez, pP);
+      baseball.rotation.x += 0.2;
+    }
+
+    // Crack flash at contact
+    if(t >= TL.batContact && t < TL.batContact + 0.35){
+      const pC = (t - TL.batContact) / 0.35;
+      crack.position.set(3.4, 1.6, 0.3);
+      crack.scale.setScalar(0.5 + 2.5 * pC);
+      crack.material.opacity = (1 - pC) * 0.9;
+    } else {
+      crack.material.opacity = 0;
+    }
+
+    // Baseball launched (post-contact): arcs up and toward chart location (upper right)
+    if(t >= TL.hitStart && t <= TL.hitEnd){
+      baseball.visible = true;
+      const pH = phase(t, TL.hitStart, TL.hitEnd);
+      const sx = 3.4, sy = 1.6, sz = 0.3;
+      const ex = 6.5, ey = 5.5, ez = -3; // up and deep
+      baseball.position.x = lerp(sx, ex, pH);
+      baseball.position.y = lerp(sy, ey, pH) + 1.5 * Math.sin(pH * Math.PI * 0.5);
+      baseball.position.z = lerp(sz, ez, pH);
+      baseball.rotation.x += 0.3;
+      // Scale down (distance)
+      baseball.scale.setScalar(1 - 0.7 * ease(pH));
+      if(pH > 0.8){
+        baseball.material.transparent = true;
+        baseball.material.opacity = lerp(1, 0, (pH - 0.8)/0.2);
+      }
+    } else if(t > TL.hitEnd){
+      baseball.visible = false;
+    }
+
+    // Fade entire scene at end
+    if(t > TL.END){
+      const pEnd = phase(t, TL.END, TL.END + 0.8);
+      scene.traverse(obj => {
+        if(obj.isMesh && obj.material && obj.material.transparent !== undefined){
+          obj.material.transparent = true;
+          obj.material.opacity = Math.min(obj.material.opacity ?? 1, 1 - pEnd);
+        }
+      });
+    }
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  animate();
+</script>
+
+<script>
+  // Skip intro
+  function skipIntro(){
+    const l = document.getElementById('landing');
+    l.style.animation = 'none';
+    l.style.transition = 'opacity .4s';
+    l.style.opacity = '0';
+    setTimeout(()=>l.style.display='none',400);
+    const app = document.querySelector('.app');
+    app.style.animation = 'none';
+    app.style.opacity = '1';
+  }
+
+  // Auto-fade landing after animation
+  setTimeout(()=>{
+    const l = document.getElementById('landing');
+    l.classList.add('fadeout');
+  }, 0);
+
+  // Nav
+  function go(id, el){
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    document.querySelectorAll('.nav a').forEach(a=>a.classList.remove('active'));
+    if(el) el.classList.add('active');
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  // Chat
+  const responses = {
+    'how much do i owe in quarterly taxes?': "Right now your Q4 estimated payment is <strong>$5,456</strong>, due <strong>January 15, 2027</strong>. You've already reserved $22,400 — so you're covered and then some. I'd recommend paying the Q4 early to free up mental space before bowl season.",
+    'is this new dunkin deal worth signing?': "I just ran the Dunkin' offer through the Deal Analyzer — it scored <strong>A-</strong>. $8,500 for ~6 hours of work is $1,417/hr, which is 184% above your YTD average. No exclusivity clause. Sign it. Want me to flag the contract for your agent's final review?",
+    'what happens to my money if i go undrafted?': "Honest answer: your Draft-Ready Fund covers 12 months of expenses while you figure out the next move (UDFA tryout, overseas, XFL, retirement). At $87K target you're 71% there. Going undrafted isn't financial failure — going undrafted without a fund is.",
+    'explain my portfolio allocation like i am 18': "Picture your $184K as a locker room:<br><br>→ <strong>45%</strong> is in <strong>starters</strong> (US + intl. index funds) — they play hard, win over time<br>→ <strong>30%</strong> is in <strong>reliable veterans</strong> (bonds) — low drama, steady minutes<br>→ <strong>15%</strong> is on the <strong>bench</strong> (cash/HYSA) — ready if you need them tomorrow<br>→ <strong>10%</strong> is a <strong>wildcard signing</strong> (alts) — high upside, you don't start them<br><br>That mix is aggressive because you have ~45 years to let it grow. Smart.",
+    'should i form an llc for my nil income?': "Short answer: <strong>probably yes, but not yet</strong>. An LLC in Georgia costs $100/yr + an annual filing. The real benefits kick in once you cross ~$50K in NIL income (liability protection, S-corp election to save on self-employment tax). You're at $87K YTD — let's schedule a 15-min session with our CPA partner to pull the trigger this month."
+  };
+  function ask(q){document.getElementById('chatIn').value=q; sendChat();}
+  function sendChat(){
+    const input = document.getElementById('chatIn');
+    const msgs = document.getElementById('chatMsgs');
+    const q = input.value.trim();
+    if(!q) return;
+    const u = document.createElement('div'); u.className='msg user'; u.textContent=q; msgs.appendChild(u);
+    input.value='';
+    msgs.scrollTop = msgs.scrollHeight;
+    setTimeout(()=>{
+      const b = document.createElement('div'); b.className='msg bot';
+      const key = q.toLowerCase();
+      b.innerHTML = responses[key] || "Good question. Based on your current situation — $184K net worth, $87K YTD NIL, 71% to your Draft-Ready Fund — here's how I'd think about that. Want me to walk through the three main considerations?";
+      msgs.appendChild(b);
+      msgs.scrollTop = msgs.scrollHeight;
+    }, 700);
+  }
+  document.getElementById('chatIn').addEventListener('keydown', e=>{if(e.key==='Enter') sendChat();});
+
+  // Deal scorer
+  function scoreDeal(){
+    const amt = +document.getElementById('df2').value || 0;
+    const hrs = +document.getElementById('df6').value || 1;
+    const exclIdx = document.getElementById('df4').selectedIndex;
+    const useIdx = document.getElementById('df5').selectedIndex;
+    const eff = amt/hrs;
+    const avgEff = 500; // $/hr baseline
+    const vs = Math.round(((eff - avgEff)/avgEff)*100);
+
+    let score = 50;
+    score += Math.min(35, (eff/avgEff)*10);
+    score -= exclIdx*6;
+    score -= useIdx*5;
+    score = Math.max(0,Math.min(100,Math.round(score)));
+
+    const grades = [[90,'A+'],[85,'A'],[78,'A-'],[72,'B+'],[65,'B'],[58,'B-'],[50,'C+'],[40,'C'],[0,'D']];
+    const grade = grades.find(g=>score>=g[0])[1];
+    const labels = {A:'STRONG DEAL · SIGN IT',B:'SOLID · NEGOTIATE EDGES',C:'MARGINAL · PUSH BACK',D:'DECLINE · NOT WORTH IT'};
+    const label = labels[grade.charAt(0)];
+
+    document.getElementById('scoreGrade').textContent = grade;
+    document.getElementById('scoreLabel').textContent = label;
+    document.getElementById('scoreRing').setAttribute('stroke-dashoffset', 377 - (377*score/100));
+
+    document.getElementById('dEff').textContent = '$'+Math.round(eff).toLocaleString()+'/hr';
+    document.getElementById('dAvg').textContent = (vs>=0?'+':'')+vs+'%';
+    document.getElementById('dExcl').textContent = ['None','Low','Moderate','High'][exclIdx];
+    document.getElementById('dUse').textContent = ['Standard','Elevated','Aggressive'][useIdx];
+    document.getElementById('dTax').textContent = '$'+Math.round(amt*0.74).toLocaleString();
+  }
+</script>
+</body>
+</html>
